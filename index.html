@@ -1,0 +1,329 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Looksmaxxing Health Check â€” looksmaxxing.guide</title>
+<meta name="description" content="A 2-minute interactive health check that scores your current routine across 6 areas and gives personalized recommendations.">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0a0a0b;
+    --surface: #141415;
+    --surface2: #1c1c1e;
+    --border: #2a2a2d;
+    --text: #e8e8ea;
+    --text-muted: #888891;
+    --accent: #6c5ce7;
+    --green: #00b894;
+    --yellow: #fdcb6e;
+    --red: #e17055;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  html { font-size: 16px; }
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.6;
+  }
+  .container { max-width: 720px; margin: 0 auto; padding: 2rem 1.5rem; width: 100%; }
+  header { padding: 2rem 0 1rem; text-align: center; }
+  .site-name {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 0.75rem;
+  }
+  .site-name a { color: var(--text-muted); text-decoration: none; }
+  .site-name a:hover { color: var(--accent); }
+  h1 { font-size: 2rem; font-weight: 700; line-height: 1.2; margin-bottom: 0.5rem; }
+  .subtitle { color: var(--text-muted); font-size: 0.95rem; max-width: 500px; margin: 0 auto; }
+  .progress-bar { display: flex; gap: 4px; justify-content: center; margin: 1.5rem 0 0.5rem; }
+  .progress-step { width: 100%; height: 4px; background: var(--border); border-radius: 2px; transition: background 0.3s; }
+  .progress-step.active { background: var(--accent); }
+  .progress-step.completed { background: var(--green); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; margin-bottom: 1rem; }
+  .question { display: none; }
+  .question.active { display: block; }
+  .question-number { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.5rem; }
+  .question-text { font-size: 1.15rem; font-weight: 600; margin-bottom: 1.25rem; line-height: 1.4; }
+  .options { display: flex; flex-direction: column; gap: 0.6rem; }
+  .option {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.85rem 1rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 0.9rem;
+    color: var(--text);
+    text-align: left;
+    line-height: 1.4;
+  }
+  .option:hover { border-color: var(--accent); background: rgba(108,92,231,0.08); }
+  .option.selected { border-color: var(--accent); background: rgba(108,92,231,0.15); outline: 1px solid var(--accent); }
+  .btn-row { display: flex; gap: 0.75rem; margin-top: 1.25rem; }
+  .btn { padding: 0.7rem 1.5rem; border-radius: 8px; border: none; font-size: 0.9rem; font-weight: 500; cursor: pointer; transition: all 0.2s; font-family: var(--font); }
+  .btn-primary { background: var(--accent); color: white; flex: 1; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-secondary { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--text-muted); color: var(--text); }
+  .btn-secondary:disabled { display: none; }
+  .results { display: none; }
+  .results.active { display: block; }
+  .score-ring { width: 140px; height: 140px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 1.5rem auto; position: relative; }
+  .score-ring svg { position: absolute; transform: rotate(-90deg); }
+  .score-ring svg circle { fill: none; stroke-width: 6; cx: 70; cy: 70; r: 62; }
+  .score-ring .bg-circle { stroke: var(--border); }
+  .score-ring .fg-circle { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 1s ease; }
+  .score-value { font-size: 2.5rem; font-weight: 700; z-index: 1; }
+  .score-label { font-size: 0.8rem; color: var(--text-muted); text-align: center; }
+  .summary-text { text-align: center; font-size: 1rem; color: var(--text-muted); max-width: 480px; margin: 0 auto 1.5rem; }
+  .rec-list { display: flex; flex-direction: column; gap: 0.75rem; }
+  .rec-item { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
+  .rec-item strong { display: block; margin-bottom: 0.2rem; font-size: 0.95rem; }
+  .rec-item p { color: var(--text-muted); font-size: 0.85rem; margin-bottom: 0.4rem; }
+  .rec-item a { color: var(--accent); text-decoration: none; font-size: 0.8rem; }
+  .rec-item a:hover { text-decoration: underline; }
+  .score-breakdown { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+  .breakdown-row { display: flex; align-items: center; gap: 0.75rem; }
+  .breakdown-label { font-size: 0.8rem; color: var(--text-muted); width: 100px; flex-shrink: 0; }
+  .breakdown-bar-bg { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .breakdown-bar { height: 100%; border-radius: 3px; transition: width 0.8s ease; background: var(--accent); }
+  .breakdown-bar.low { background: var(--red); }
+  .breakdown-bar.medium { background: var(--yellow); }
+  .breakdown-bar.high { background: var(--green); }
+  .breakdown-score { font-size: 0.8rem; color: var(--text-muted); width: 30px; text-align: right; flex-shrink: 0; }
+  .restart-btn { display: block; width: 100%; margin-top: 1.25rem; text-align: center; background: transparent; border: 1px solid var(--border); color: var(--text-muted); padding: 0.75rem; border-radius: 8px; cursor: pointer; font-family: var(--font); font-size: 0.85rem; transition: all 0.2s; }
+  .restart-btn:hover { border-color: var(--text-muted); color: var(--text); }
+  .start-screen { text-align: center; padding: 1rem 0; }
+  .start-screen .start-btn { margin-top: 1.5rem; padding: 0.85rem 2.5rem; font-size: 1rem; }
+  .pillar-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 1.25rem 0; }
+  .pillar-tag { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem; font-size: 0.75rem; color: var(--text-muted); text-align: center; }
+  footer { text-align: center; padding: 2rem 0; color: var(--text-muted); font-size: 0.75rem; margin-top: auto; }
+  footer a { color: var(--text-muted); text-decoration: underline; }
+  @media (max-width: 600px) { h1 { font-size: 1.5rem; } .container { padding: 1.25rem 1rem; } }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="site-name"><a href="https://looksmaxxing.guide" target="_blank">looksmaxxing.guide</a></div>
+    <h1>Looksmaxxing Health Check</h1>
+    <p class="subtitle">A 2-minute check across 6 areas that actually matter. Get your score and a personalized plan.</p>
+  </header>
+  <div id="startScreen" class="card start-screen">
+    <p style="margin-bottom:1rem;color:var(--text-muted);font-size:0.9rem;">This isn't a beauty rating. It's an honest look at whether your daily habits are actually moving the needle.</p>
+    <div class="pillar-grid">
+      <div class="pillar-tag">Sleep</div>
+      <div class="pillar-tag">Skincare</div>
+      <div class="pillar-tag">Fitness</div>
+      <div class="pillar-tag">Diet</div>
+      <div class="pillar-tag">Grooming</div>
+      <div class="pillar-tag">Mindset</div>
+    </div>
+    <p style="font-size:0.8rem;color:var(--text-muted);">Takes 2 minutes Â· No account needed</p>
+    <button class="btn btn-primary start-btn" onclick="startQuiz()">Start Health Check</button>
+  </div>
+  <div id="progress" class="progress-bar" style="display:none">
+    <div class="progress-step" data-step="0"></div>
+    <div class="progress-step" data-step="1"></div>
+    <div class="progress-step" data-step="2"></div>
+    <div class="progress-step" data-step="3"></div>
+    <div class="progress-step" data-step="4"></div>
+    <div class="progress-step" data-step="5"></div>
+  </div>
+  <div id="quiz" style="display:none">
+    <div class="card question active" data-q="0">
+      <div class="question-number">Question 1 of 6</div>
+      <div class="question-text">How many hours of sleep do you average per night?</div>
+      <div class="options">
+        <button class="option" data-score="0">Less than 5 hours â€” running on fumes</button>
+        <button class="option" data-score="1">5-6 hours â€” get by but don't feel recovered</button>
+        <button class="option" data-score="2">6-7 hours â€” decent but could be better</button>
+        <button class="option" data-score="3">7-8+ hours â€” consistent, quality sleep</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="prevBtn0" onclick="prevQuestion()" disabled>Back</button>
+        <button class="btn btn-primary" id="nextBtn0" onclick="nextQuestion()" disabled>Next</button>
+      </div>
+    </div>
+    <div class="card question" data-q="1">
+      <div class="question-number">Question 2 of 6</div>
+      <div class="question-text">What does your skincare routine look like?</div>
+      <div class="options">
+        <button class="option" data-score="0">Nothing â€” wash face with soap or body wash</button>
+        <button class="option" data-score="1">Bare minimum â€” wash with cleanser sometimes</button>
+        <button class="option" data-score="2">Basic routine â€” cleanser, moisturizer, SPF most days</button>
+        <button class="option" data-score="3">Full routine â€” cleanser, SPF, vitamin C, retinol, moisturizer</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="prevBtn1" onclick="prevQuestion()">Back</button>
+        <button class="btn btn-primary" id="nextBtn1" onclick="nextQuestion()" disabled>Next</button>
+      </div>
+    </div>
+    <div class="card question" data-q="2">
+      <div class="question-number">Question 3 of 6</div>
+      <div class="question-text">How consistent is your exercise routine?</div>
+      <div class="options">
+        <button class="option" data-score="0">I don't exercise regularly</button>
+        <button class="option" data-score="1">1-2 days a week â€” sporadic</button>
+        <button class="option" data-score="2">3-4 days a week â€” pretty consistent with a plan</button>
+        <button class="option" data-score="3">4+ days a week â€” structured training, progressive overload</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="prevBtn2" onclick="prevQuestion()">Back</button>
+        <button class="btn btn-primary" id="nextBtn2" onclick="nextQuestion()" disabled>Next</button>
+      </div>
+    </div>
+    <div class="card question" data-q="3">
+      <div class="question-number">Question 4 of 6</div>
+      <div class="question-text">How would you describe your diet?</div>
+      <div class="options">
+        <button class="option" data-score="0">Fast food / takeout most days, minimal vegetables</button>
+        <button class="option" data-score="1">Mixed â€” some home cooking, lots of processed food</button>
+        <button class="option" data-score="2">Pretty clean â€” mostly whole foods, decent protein</button>
+        <button class="option" data-score="3">Optimized â€” tracked macros, high protein, lots of veg</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="prevBtn3" onclick="prevQuestion()">Back</button>
+        <button class="btn btn-primary" id="nextBtn3" onclick="nextQuestion()" disabled>Next</button>
+      </div>
+    </div>
+    <div class="card question" data-q="4">
+      <div class="question-number">Question 5 of 6</div>
+      <div class="question-text">How much effort do you put into grooming and style?</div>
+      <div class="options">
+        <button class="option" data-score="0">Whatever's clean â€” zero thought to fit or grooming</button>
+        <button class="option" data-score="1">Basic â€” clean clothes, haircut every few months</button>
+        <button class="option" data-score="2">Intentional â€” clothes that fit, skincare, hair styled</button>
+        <button class="option" data-score="3">Polished â€” developed style, regular grooming, attention to detail</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="prevBtn4" onclick="prevQuestion()">Back</button>
+        <button class="btn btn-primary" id="nextBtn4" onclick="nextQuestion()" disabled>Next</button>
+      </div>
+    </div>
+    <div class="card question" data-q="5">
+      <div class="question-number">Question 6 of 6</div>
+      <div class="question-text">How would you rate your mental health and mindset?</div>
+      <div class="options">
+        <button class="option" data-score="0">Struggling â€” high stress, low motivation, negative self-talk</button>
+        <button class="option" data-score="1">Managing â€” up and down, coping okay</button>
+        <button class="option" data-score="2">Stable â€” generally positive, good habits</button>
+        <button class="option" data-score="3">Strong â€” disciplined mindset, low stress, growth-oriented</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="prevBtn5" onclick="prevQuestion()">Back</button>
+        <button class="btn btn-primary" id="nextBtn5" onclick="nextQuestion()" disabled>Next</button>
+      </div>
+    </div>
+  </div>
+  <div id="results" class="results">
+    <div class="card" style="text-align:center">
+      <div style="font-size:0.75rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:0.25rem;">Your Looksmaxxing Score</div>
+      <div class="score-ring" id="scoreRing">
+        <svg width="140" height="140" viewBox="0 0 140 140">
+          <circle class="bg-circle" cx="70" cy="70" r="62"></circle>
+          <circle class="fg-circle" id="scoreCircle" cx="70" cy="70" r="62" stroke-dasharray="389.56" stroke-dashoffset="389.56"></circle>
+        </svg>
+        <div class="score-value" id="scoreValue">0%</div>
+      </div>
+      <div class="score-label" id="scoreLabel">Loading...</div>
+    </div>
+    <div class="summary-text" id="summaryText"></div>
+    <div class="card">
+      <div style="font-size:0.9rem;font-weight:600;margin-bottom:1rem;">Your Breakdown</div>
+      <div class="score-breakdown" id="breakdown"></div>
+    </div>
+    <div class="card">
+      <div style="font-size:0.9rem;font-weight:600;margin-bottom:1rem;">Priority Recommendations</div>
+      <div class="rec-list" id="recs"></div>
+    </div>
+    <button class="restart-btn" onclick="resetQuiz()">Take the check again</button>
+  </div>
+  <footer><a href="https://looksmaxxing.guide" target="_blank">looksmaxxing.guide</a> â€” evidence-led self-improvement for men.</footer>
+</div>
+<script>
+const QUESTIONS = [
+  { id: 'sleep', label: 'Sleep', max: 3 },
+  { id: 'skincare', label: 'Skincare', max: 3 },
+  { id: 'fitness', label: 'Fitness', max: 3 },
+  { id: 'diet', label: 'Diet', max: 3 },
+  { id: 'grooming', label: 'Grooming', max: 3 },
+  { id: 'mindset', label: 'Mindset', max: 3 }
+];
+const RECS = {
+  sleep: { low: { text: 'Sleep is the foundation everything else builds on. Low sleep quality directly impairs muscle recovery, skin repair, and cognitive function.', link: 'https://looksmaxxing.guide/en/fitness/sleep-optimization-guide/', linkText: 'Read the sleep optimization guide' }, medium: { text: 'You\'re close to optimal sleep. Pushing from 6-7 to 7-8 hours is where the visible recovery benefits kick in.', link: 'https://looksmaxxing.guide/en/fitness/sleep-optimization-guide/', linkText: 'Optimize your sleep further' } },
+  skincare: { low: { text: 'Skincare is the highest-ROI change most men can make. Cleanser + moisturizer + SPF alone moves most guys from negative to neutral within 90 days.', link: 'https://looksmaxxing.guide/en/looks/looksmaxxing-skincare-routine-men/', linkText: 'Build your skincare routine' }, medium: { text: 'You have the basics. Adding a retinoid and vitamin C serum would take your skin to the next level.', link: 'https://looksmaxxing.guide/en/looks/best-skincare-products-for-looksmaxxing/', linkText: 'Level up your skincare' } },
+  fitness: { low: { text: 'Consistent training 3-4x/week is the single biggest visual change. It reveals bone structure, improves posture, and builds frame.', link: 'https://looksmaxxing.guide/en/fitness/beginner-strength-program/', linkText: 'Start a beginner strength program' }, medium: { text: 'Good consistency. Make sure you\'re following a structured program with progressive overload.', link: 'https://looksmaxxing.guide/en/fitness/beginner-strength-program/', linkText: 'Refine your training' } },
+  diet: { low: { text: 'Diet drives body composition more than exercise. Cleaning up your nutrition is the fastest path to visible change.', link: 'https://looksmaxxing.guide/en/fitness/weight-loss-for-men/', linkText: 'Read the honest nutrition playbook' }, medium: { text: 'You\'re eating decently. Dialing in protein intake and reducing ultra-processed food would accelerate results.', link: 'https://looksmaxxing.guide/en/fitness/weight-loss-for-men/', linkText: 'Optimize your nutrition' } },
+  grooming: { low: { text: 'Grooming and style are the lowest-effort, highest-impact changes. Well-fitting clothes and a good haircut change how people see you immediately.', link: 'https://looksmaxxing.guide/en/style/capsule-wardrobe-men/', linkText: 'Build your capsule wardrobe' }, medium: { text: 'You have the basics. Developing a consistent personal style separates looking fine from looking great.', link: 'https://looksmaxxing.guide/en/style/dress-for-your-body-type/', linkText: 'Dress for your body type' } },
+  mindset: { low: { text: 'Mental health isn\'t separate from looksmaxxing â€” it\'s the engine. High stress and low self-worth sabotage consistency across every other area.', link: 'https://looksmaxxing.guide/en/mindset/morning-routine-discipline/', linkText: 'Build a discipline routine' }, medium: { text: 'You\'re managing okay. Building more structure into your mindset habits will compound across all other areas.', link: 'https://looksmaxxing.guide/en/mindset/goal-setting-that-works/', linkText: 'Set goals that actually work' } }
+};
+const LABELS = [
+  { min: 0, max: 4, label: 'Needs Attention', desc: 'You\'re early in the journey. The basics will take you further than any hack.' },
+  { min: 5, max: 8, label: 'Building Foundation', desc: 'You\'ve started but there are gaps. Focus on your lowest areas first.' },
+  { min: 9, max: 12, label: 'Solid Routine', desc: 'You\'re doing well across the board. Refining your weak spots will unlock the next level.' },
+  { min: 13, max: 15, label: 'Advanced', desc: 'Strong habits across most areas. Next step is optimization and consistency over time.' },
+  { min: 16, max: 18, label: 'Optimized', desc: 'You\'re running near your potential. The gains from here are marginal but real.' }
+];
+let currentQuestion = 0;
+let scores = [null, null, null, null, null, null];
+const circumference = 389.56;
+function startQuiz() { document.getElementById('startScreen').style.display = 'none'; document.getElementById('progress').style.display = 'flex'; document.getElementById('quiz').style.display = 'block'; showQuestion(0); }
+function showQuestion(index) {
+  document.querySelectorAll('.question').forEach((q, i) => q.classList.toggle('active', i === index));
+  document.querySelectorAll('.progress-step').forEach((step, i) => { step.className = 'progress-step'; if (i < index) step.classList.add('completed'); else if (i === index) step.classList.add('active'); });
+  const btn = document.getElementById('nextBtn' + index); btn.disabled = scores[index] === null;
+  btn.textContent = index === 5 && scores[index] !== null ? 'See Results' : 'Next';
+}
+function selectOption(el) {
+  const q = el.closest('.question'); const idx = parseInt(q.dataset.q);
+  q.querySelectorAll('.option').forEach(o => o.classList.remove('selected')); el.classList.add('selected');
+  scores[idx] = parseInt(el.dataset.score); document.getElementById('nextBtn' + idx).disabled = false;
+  if (idx === 5) document.getElementById('nextBtn' + idx).textContent = 'See Results';
+}
+function nextQuestion() { if (currentQuestion < 5) { currentQuestion++; showQuestion(currentQuestion); } else showResults(); }
+function prevQuestion() { if (currentQuestion > 0) { currentQuestion--; showQuestion(currentQuestion); } }
+function showResults() {
+  document.getElementById('progress').style.display = 'none'; document.getElementById('quiz').style.display = 'none';
+  document.getElementById('results').classList.add('active');
+  const total = scores.reduce((a, b) => a + b, 0); const pct = Math.round((total / 18) * 100);
+  setTimeout(() => { document.getElementById('scoreCircle').style.strokeDashoffset = circumference - (pct / 100) * circumference; }, 100);
+  let c = 0; const iv = setInterval(() => { c++; document.getElementById('scoreValue').textContent = Math.min(c, pct) + '%'; if (c >= pct) clearInterval(iv); }, 20);
+  const label = LABELS.find(l => total >= l.min && total <= l.max);
+  document.getElementById('scoreLabel').textContent = label ? label.label : '';
+  document.getElementById('summaryText').textContent = label ? label.desc : '';
+  document.getElementById('breakdown').innerHTML = '';
+  scores.forEach((sc, i) => {
+    const p = Math.round((sc / 3) * 100); const cls = p <= 33 ? 'low' : p <= 66 ? 'medium' : 'high';
+    const d = document.createElement('div'); d.className = 'breakdown-row';
+    d.innerHTML = '<div class="breakdown-label">' + QUESTIONS[i].label + '</div><div class="breakdown-bar-bg"><div class="breakdown-bar ' + cls + '" style="width:' + p + '%"></div></div><div class="breakdown-score">' + sc + '/3</div>';
+    document.getElementById('breakdown').appendChild(d);
+  });
+  document.getElementById('recs').innerHTML = '';
+  scores.forEach((sc, i) => {
+    if (sc <= 1) { const r = RECS[QUESTIONS[i].id].low; const d = document.createElement('div'); d.className = 'rec-item'; d.innerHTML = '<strong>Priority: ' + QUESTIONS[i].label + '</strong><p>' + r.text + '</p><a href="' + r.link + '" target="_blank">' + r.linkText + '</a>'; document.getElementById('recs').appendChild(d); }
+    else if (sc === 2) { const r = RECS[QUESTIONS[i].id].medium; const d = document.createElement('div'); d.className = 'rec-item'; d.innerHTML = '<strong>Refine: ' + QUESTIONS[i].label + '</strong><p>' + r.text + '</p><a href="' + r.link + '" target="_blank">' + r.linkText + '</a>'; document.getElementById('recs').appendChild(d); }
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function resetQuiz() {
+  scores = [null, null, null, null, null, null]; currentQuestion = 0;
+  document.querySelectorAll('.option').forEach(o => o.classList.remove('selected'));
+  document.getElementById('results').classList.remove('active');
+  document.getElementById('scoreCircle').style.strokeDashoffset = circumference;
+  document.getElementById('scoreValue').textContent = '0%'; document.getElementById('progress').style.display = 'flex';
+  document.getElementById('quiz').style.display = 'block'; showQuestion(0); window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+document.addEventListener('click', function(e) { if (e.target.classList.contains('option')) selectOption(e.target); });
+</script>
+</body>
+</html>
